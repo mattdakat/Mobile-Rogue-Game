@@ -200,7 +200,7 @@ html[data-short] #waveS{font-size:11px}
 <canvas id="mini" aria-label="Map: tap to open" hidden></canvas>
 <section id="bigmap" class="ov" hidden><div class="mapbox"><b>Tower map</b><canvas id="bigC"></canvas><small>Tap anywhere or press M to close</small></div></section>
 <button id="itemBtn" class="px" hidden></button>
-<button id="fireBtn" hidden aria-label="Fire: tap to shoot, hold for alt shot">FIRE<small>tap · hold</small></button>
+<button id="fireBtn" hidden aria-label="Alt shot: hold to charge, release to fire">ALT<small>hold</small></button>
 <div id="fireHint" class="px" hidden></div>
 <div id="echo" class="px" aria-live="polite"></div>
 
@@ -215,7 +215,7 @@ html[data-short] #waveS{font-size:11px}
     <p class="rot">Hold your phone sideways. If the picture is upside down, tap Flip screen.</p>
     <div class="row"><button id="start" class="go">Start the run</button><button id="upgBtn" class="btn">Upgrades</button><button id="logBtn" class="btn">Parts log</button><button class="btn flip rot">Flip screen</button></div>
     <p id="metaLine" class="meta"></p>
-    <p class="note">Fire while moving to shoot the way you walk; fire while standing still to auto-aim at the nearest enemy. Phone: drag anywhere to move, tap FIRE to shoot, hold FIRE for an alt shot. <span class="kb">PC: WASD to move, Space to shoot (hold for an alt shot), F to interact, E to use an item, G for the gun workshop, M for the map, Esc to pause.</span></p>
+    <p class="note">Stand still and your gun fires on its own at the nearest enemy; it can't fire while you move. Phone: drag anywhere to move, hold ALT to charge a special shot. PC: WASD to move, hold Space or click for the alt shot, F to interact, E to use an item, G for the gun workshop, M for the map, Esc to pause.</p>
   </div>
 </section>
 
@@ -442,7 +442,7 @@ const SUBS=['armored','swift','splitter','volatile','commander'];
 const SUBCOL={armored:'#c8d4e6',swift:'#5ab8ff',splitter:'#9cff6a',volatile:'#ff8a3d',commander:'#ffd34a'};
 const THREATS=['Standard rules.','Subtypes and elites appear twice as often.','Enemy bullets fly 20% faster.','Gates have one extra room.','Bosses gain a third phase.','Nests grow faster and healing is halved.'];
 const ECHO={
-  start:"Here they come. Tap to shoot, hold to charge. I've got your back.",
+  start:"Here they come. Plant your feet and your gun does the aiming. I've got your back.",
   key:"That elite dropped a key. Between waves, its door on the side wall of the hall opens. Walk on through.",
   gate:"The doors lock until a room is clear. The hall waits for you, but if you fall out here, it's over.",
   nest:"You let some dig in. Nests keep spawning drones until you break them.",
@@ -618,7 +618,7 @@ function updCam(dt){const p=G.p,k=Math.min(1,dt*14),tx=p.x-W/2,ty=p.y-14-H/2;CAM
 function clampRoom(o){
   if(o===G.p&&!o.dead){
     for(const d of R.doors){
-      if(!doorOpen(R,d))continue;
+      if(!doorOpen(R,d)||!adOpenAnim(d)||(d.sh||0)>.2||(d.to.doors.find(q=>q.to===R)||{}).sh>.2)continue;
       const vert=d.side==='l'||d.side==='r',along=vert?o.y:o.x;
       if(Math.abs(along-d.c)>d.half-o.r*.5)continue;
       const lo=d.c-d.half+o.r,hi=d.c+d.half-o.r;
@@ -630,6 +630,14 @@ function clampRoom(o){
   }
   o.x=clamp(o.x,XL+o.r,XR-o.r);o.y=clamp(o.y,YT+o.r,YB-o.r*.6);
 }
+function animDoors(dt){
+  for(const ad of ADOORS){const want=aDoorOpen(ad)?1:0,o=ad.o||0;if(want!==ad.want){ad.want=want;if(R===G.arena&&Math.abs(G.p.y-ad.c)<500){if(want){sfx(160,.45,'sawtooth',.04,420);noise(.35,.05)}else{sfx(300,.12,'square',.05,90);noise(.18,.1)}}}
+    ad.o=want?Math.min(1,o+dt*2.2):Math.max(0,o-dt*4.5)}
+  for(const rg of G.regions){if(rg.kind==='hall'||rg.kind==='arena')continue;for(const d of rg.doors){const want=rg.locked?1:0,s=d.sh||0;
+    if(want&&s<1){d.sh=Math.min(1,s+dt*7);if(d.sh>=1&&rg===R){G.shake+=4;noise(.15,.12);sfx(120,.15,'square',.05,60);const bx=d.side==='l'?rg.l:d.side==='r'?rg.r:d.c,by=d.side==='t'?rg.t:d.side==='b'?rg.b:d.c;for(let i=0;i<8;i++)smoke(bx+rnd(-20,20),by+rnd(-20,20),rnd(6,10),.5,'120,130,160')}}
+    else if(!want&&s>0){d.sh=Math.max(0,s-dt*2.5);if(rg===R&&Math.random()<.3){const bx=d.side==='l'?rg.l-15:d.side==='r'?rg.r+15:d.c,by=d.side==='t'?rg.t-12:d.side==='b'?rg.b+15:d.c;R.fx.push({x:bx+rnd(-8,8),y:by+rnd(-8,8),vx:rnd(-80,80),vy:rnd(-80,80),t:.25,T:.25,c:'#ffd34a',s:2})}}}}
+}
+function adOpenAnim(d){if(d.ln.kind!=='entry'&&d.ln.kind!=='exit')return true;const ad=ADOORS.find(a=>a.type===d.ln.type&&a.role===d.ln.kind);return !ad||(ad.o||0)>.8}
 function cross(d){
   const to=d.to;setR(to);to.vis=true;hudDirty=true;
   if(to===G.arena){if(G.gate){const t=G.gate.type;G.gate=null;dropBranch(t);G.breakT=Math.max(G.breakT,5);G.banner={text:'Back in the hall',t:1.2};sfx(300,.2,'sine',.05,600)}return}
@@ -703,7 +711,7 @@ function gateFlow(dt){
 }
 
 // ===== entities =====
-function spawnAt(type,x,y,t,o){R.spawns.push({type,x,y,t,T:t,o:o||{}})}
+function spawnAt(type,x,y,t,o){R.spawns.push({type,x,y,t,T:t,o:o||{}});if(G&&Math.hypot(x-G.p.x,y-G.p.y)<700)sfx(220,.25,'sine',.02,660)}
 function makeEnemy(type,x,y,o){
   o=o||{};const d=ED[type],hpk=d.boss?1+.15*G.threat:d.struct?1:1+.05*G.wave;
   const e={type,x,y,r:d.r,hp:d.hp*hpk,max:d.hp*hpk,sp:d.sp,flash:0,t:rnd(0,2),st:0,cd:rnd(1,2),tele:0,dash:0,a:Math.atan2(G.p.y-y,G.p.x-x),vx:0,vy:0,pt:1.8,pi:0,sp2:0,sa:0,p2:false,
@@ -766,6 +774,7 @@ function addWreck(x,y,big){
 function aimAngle(){
   const p=G.p;
   if(p.moving)return p.moveA;
+  if(G.aimTg)return Math.atan2(G.aimTg.y-G.aimTg.r*.5-(p.y-13),G.aimTg.x-p.x);
   let best=null,bd=1e9;for(const e of R.en){if(e.cloak)continue;const d=Math.hypot(e.x-p.x,e.y-p.y)+(e.struct?400:0);if(d<bd){bd=d;best=e}}
   return best?Math.atan2(best.y-p.y,best.x-p.x):(p.facing<0?Math.PI:0);
 }
@@ -922,6 +931,7 @@ function updEnemy(e,dt){
 function updEnemies(dt){
   const cmd=R.en.filter(e=>e.sub==='commander'&&e.hp>0);
   for(const e of R.en){
+    if(e.spawnT>0){e.spawnT-=dt;continue}
     let k=1;if(!e.boss&&!e.struct&&cmd.some(c=>c!==e&&Math.hypot(c.x-e.x,c.y-e.y)<150))k=1.3;k*=statusTick(e,dt);
     const px=e.x,py=e.y;updEnemy(e,dt*k);
     if(!e.struct){pushOut(e);const m=Math.hypot(e.x-px,e.y-py);
@@ -957,6 +967,7 @@ function update(dt){
   const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
   if(I.atk){const held=(performance.now()-I.atk.t0)/1000,ct=G.gs.chM*.85;I.atk.charge=held>HOLD?Math.min(1,(held-HOLD)/ct):0;if(I.atk.charge>=1&&!I.atk.full){I.atk.full=true;sfx(880,.12,'sine',.05)}}
   const charging=!!(I.atk&&I.atk.charge>0);
+  G.aimTg=null;if(!p.dead){let bd=760;for(const e of R.en){if(e.hp<=0||e.cloak||e.spawnT>0)continue;const d=Math.hypot(e.x-p.x,e.y-p.y)+(e.struct?300:0);if(d<bd){bd=d;G.aimTg=e}}}
   const msp=230*G.gs.moveM*(charging?.75:1);
   if(p.dashT>0){p.dashT-=dt;p.x+=p.dvx*dt;p.y+=p.dvy*dt;if(Math.random()<.8)R.fx.push({x:p.x+rnd(-6,6),y:p.y-rnd(4,24),vx:0,vy:0,t:.25,T:.25,c:'#9ff8ff',s:3});
     for(const e of R.en)if(e.hp>0&&!e.cloak&&!p.dHit.has(e)&&Math.hypot(e.x-p.x,e.y-p.y)<e.r+p.r+10){p.dHit.add(e);hitEnemy(e,p.dDmg,p.dvx,p.dvy,true,p.dEl);sparks(e.x,e.y-8,p.dvx,p.dvy,6,'#bff9ff')}}
@@ -967,13 +978,15 @@ function update(dt){
   if(R===G.arena){for(const t of ['buff','shop'])if(G.keys[t]&&G.phase==='break'&&!G.branch[t])genBranch(t);
     for(const ad of ADOORS){if(ad.role!=='entry')continue;const dx=ad.side==='l'?p.x-XL:XR-p.x;if(dx<p.r+12&&Math.abs(p.y-ad.c)<DOORH&&!aDoorOpen(ad)&&G.t-G.gateMsgT>2){G.gateMsgT=G.t;G.banner={text:!G.keys[ad.type]?'Needs a '+ad.type+' key':'Opens between waves',t:1.3};sfx(160,.15,'square',.03,120)}}}
   pushOut(p);updCam(dt);
+  if(!p.dead&&!p.moving&&!I.atk&&!(p.dashT>0)&&G.aimTg&&p.cool<=0&&mode==='play'){tapFire();if(typeof onAutoShot==='function')onAutoShot()}
+  animDoors(dt);
   p.moving=ml>.1;if(p.moving){p.walk+=dt*12;p.moveA=Math.atan2(my,mx);p.dust=(p.dust||0)-dt;if(p.dust<=0){p.dust=.17;smoke(p.x+rnd(-5,5),p.y+p.r*.6,5,.35,'150,160,190')}}
   p.face=aimAngle();const fc=Math.cos(p.face);if(Math.abs(fc)>.15)p.facing=fc<0?-1:1;
   p.cool-=dt;p.inv-=dt;
   if(G.t-p.last>3&&p.sh<p.shMax){p.regen+=dt;if(p.regen>1.2){p.regen=0;p.sh++;hudDirty=true}}
   if(R===G.arena)arenaFlow(dt);else gateFlow(dt);
   const edt=dt*(tr('slowmo')&&charging?[.55,.45,.35][tr('slowmo')-1]:1);
-  for(const s of R.spawns){s.t-=dt;if(s.t<=0){makeEnemy(s.type,s.x,s.y,s.o);s.done=true;burst(s.x,s.y,ED[s.type].boss?'#ff3d7f':'#ff8a3d',14,160)}}
+  for(const s of R.spawns){s.t-=dt;if(s.t<=0){const e=makeEnemy(s.type,s.x,s.y,s.o);e.spawnT=.32;s.done=true;const col=ECOL[s.type]||'#ff8a3d';for(let i=0;i<14;i++)R.fx.push({x:s.x+rnd(-14,14),y:s.y-rnd(0,30),vx:rnd(-40,40),vy:rnd(-220,-80),t:.5,T:.5,c:i%3?col:'#ffffff',s:2});R.fx.push({flash:true,x:s.x,y:s.y-16,vx:0,vy:0,r:ED[s.type].boss?90:36,t:.12,T:.12,c:'rgba(255,255,255,.9)'});sfx(ED[s.type].boss?120:420,.18,'sawtooth',.035,ED[s.type].boss?60:1300)}}
   R.spawns=R.spawns.filter(s=>!s.done);
   updEnemies(edt);
   updPB(dt);updVortex(edt);
@@ -1037,7 +1050,7 @@ const FRAMES={
   ray_gun:{n:'Ray gun',dmg:.55,cd:.28,auto:3,gap:.05,spd:950,r:4,life:1,el:2,tr:2,d:'Each tap fires 3 energy streaks. 2 element and 2 trigger slots.'}
 };
 const TR=[0,1,1.5,2.1];
-const MINCD=.2; // a thumb taps about 5 times a second; fire rate beyond that becomes damage
+const MINCD=.06; // auto-fire floor: faster than this turns into damage
 const pct=(a,t)=>a[t-1]+'%';
 const PARTS={
   // ---- Fire: what a tap does ----
@@ -1605,6 +1618,7 @@ function drawEnemy(e,t){
     if(sx.rad>0){add();glowAt('rgba(255,243,160,.35)',e.x,by-hover-e.r,e.r*1.4+Math.sin(t*8)*3);norm()}
     if(sx.co>0&&Math.random()<.08*sx.co)R.fx.push({x:e.x+rnd(-e.r,e.r),y:by-hover-rnd(4,e.r*2),vx:0,vy:50,t:.4,T:.4,c:'#d4e84a',s:2})
     if(sx.stun>0)for(let i=0;i<3;i++){const q=t*6+i*2.09;pr(e.x+Math.cos(q)*e.r-3,by-hover-e.r*2.4+Math.sin(q)*4-3,6,6,'#fff3a0')}}
+  if(e.spawnT>0){const u=1-e.spawnT/.32,ih=img.height*F*s;cx.save();cx.beginPath();cx.rect(e.x-200,by-hover-ih*u,400,ih*u+6);cx.clip();dspr(img,e.x,by-hover,{s,white:u<.5,flip:G.p.x<e.x});cx.restore();pr(e.x-img.width*F*s/2,by-hover-ih*u-F,img.width*F*s,F*2,'#ffffff');return}
   dspr(img,e.x,by-hover,{s:s*wob,flip:e.type==='shield'||e.type==='sniper'?Math.cos(e.a)<0:flipX,white:f||(e.type==='bomber'&&e.tele>0&&Math.floor(t*16)%2),a});
   if(e.type==='gunner'){const q=Math.atan2(G.p.y-e.y,G.p.x-e.x);cx.save();cx.translate(e.x,e.y-9);cx.rotate(q);pr(6,-3,18,6,e.tele>0?'#ffb070':'#c9d3e0');cx.restore();if(e.tele>0){add();glowAt('rgba(255,138,61,.9)',e.x+Math.cos(q)*24,e.y-9+Math.sin(q)*24,6+(.45-e.tele)*24);norm()}}
   if(e.type==='sniper'){cx.save();cx.translate(e.x,e.y-12);cx.rotate(e.tele>0?e.a:Math.atan2(G.p.y-e.y,G.p.x-e.x));pr(3,-3,33,6,'#cfc3ff');pr(15,-6,6,3,'#2a2040');cx.restore()}
@@ -1640,25 +1654,35 @@ function drawProp(pp,t){
   else{shadow(pp.x,pp.y+8,18);block(pp.x-40,pp.y+4,80,16,10,'#8a6a3a','#4a3418');dspr(SP.merchant[0],pp.x,pp.y+4,{s:1.2});
     add();glowAt('rgba(255,201,74,.35)',pp.x,pp.y-50,24);norm();cx.fillStyle='#ffc94a';cx.font="700 26px 'Pixelify Sans',monospace";cx.textAlign='center';cx.fillText('SHOP',pp.x,pp.y-56+Math.sin(t*3)*2)}
 }
+// blast door: two armored halves that slide apart from the middle of the opening (up/down in side walls, left/right in top/bottom walls)
+function blastDoor(x,y,w,h,vert,shut,col,t){
+  if(shut<=.01)return;const half=(vert?h:w)/2,len=half*shut,st=['#2a3150','#3a4468','#4e5a86'];
+  const part=(px_,py_,pw,ph,edge)=>{pr(px_-3,py_-3,pw+6,ph+6,OUT);pr(px_,py_,pw,ph,st[1]);
+    if(vert){for(let yy=py_+6;yy<py_+ph-3;yy+=12)pr(px_,yy,pw,3,st[0]);pr(px_,py_,3,ph,st[2]);pr(px_+pw-3,py_,3,ph,st[0]);
+      const ey=edge>0?py_+ph-9:py_;for(let i=0;i<pw;i+=6)pr(px_+i,ey,3,9,'#e0a818');pr(px_,ey+(edge>0?-3:9),pw,3,col)}
+    else{for(let xx=px_+6;xx<px_+pw-3;xx+=12)pr(xx,py_,3,ph,st[0]);pr(px_,py_,pw,3,st[2]);pr(px_,py_+ph-3,pw,3,st[0]);
+      const ex=edge>0?px_+pw-9:px_;for(let i=0;i<ph;i+=6)pr(ex,py_+i,9,3,'#e0a818');pr(ex+(edge>0?-3:9),py_,3,ph,col)}};
+  if(vert){part(x,y,w,len,1);part(x,y+h-len,w,len,-1)}else{part(x,y,len,h,1);part(x+w-len,y,len,h,-1)}
+  if(shut>.97){add();glowAt(col,vert?x+w/2:x+w/2,vert?y+h/2:y+h/2,14,.6+.4*Math.sin(t*6));norm()}
+}
 function drawDoors(t,regs){
   for(const rg of regs){
     if(rg.kind==='arena')for(const ad of ADOORS){
-      const open=aDoorOpen(ad),c=ad.type==='buff'?'#b98cff':'#ffc94a',xa=ad.side==='l'?rg.l-WS:rg.r,ya=ad.c-DOORH,hgt=DOORH*2,ent=ad.role==='entry';
+      const open=aDoorOpen(ad),o=ad.o||0,c=ad.type==='buff'?'#b98cff':'#ffc94a',xa=ad.side==='l'?rg.l-WS:rg.r,ya=ad.c-DOORH,hgt=DOORH*2,ent=ad.role==='entry';
       const lit=open?'#7dffb0':ent&&G&&G.keys[ad.type]?'#ffc94a':'#ff3d5a';
-      if(open){pr(xa,ya,WS,6,'#3a4468');pr(xa,ya+hgt-6,WS,6,'#3a4468');add();glowAt(ad.type==='buff'?'rgba(185,140,255,.45)':'rgba(255,201,74,.45)',xa+WS/2,ad.c,60,.6+.3*Math.sin(t*4));norm();
-        for(let i=0;i<3;i++){const u=(t*1.1+i/3)%1,dir=(ad.side==='l')===ent?-1:1;cx.globalAlpha=Math.sin(u*Math.PI);pr(xa+WS/2+dir*(u*40-20)-3,ad.c-12,6,24,c);cx.globalAlpha=1}}
-      else{pr(xa,ya,WS,hgt,'#232a46');for(let y=ya+3;y<ya+hgt-3;y+=12){pr(xa,y,WS,6,'#3a4468');pr(xa,y,WS,3,'#4e5a86')}pr(xa+9,ad.c-6,12,12,OUT);pr(xa+12,ad.c-3,6,6,lit)}
-      // sign on the floor beside the door: plus = buff, coin = shop, arrow = way back
+      if(o>.05){add();glowAt(ad.type==='buff'?'rgba(185,140,255,.45)':'rgba(255,201,74,.45)',xa+WS/2,ad.c,60*o,.6+.3*Math.sin(t*4));norm();
+        if(o>.9)for(let i=0;i<3;i++){const u=(t*1.1+i/3)%1,dir=(ad.side==='l')===ent?-1:1;cx.globalAlpha=Math.sin(u*Math.PI);pr(xa+WS/2+dir*(u*40-20)-3,ad.c-12,6,24,c);cx.globalAlpha=1}}
+      else pr(xa,ya,WS,hgt,'#0a0e1c');
+      blastDoor(xa,ya,WS,hgt,true,1-o,lit,t);
       const sx=ad.side==='l'?rg.l+30:rg.r-30,sy=ya-24;pr(sx-15,sy-15,30,30,OUT);pr(sx-12,sy-12,24,24,'#141a30');
       if(!ent){pr(sx-6,sy-2,12,4,lit);pr(sx+(ad.side==='l'?-9:3),sy-5,6,10,lit)}
       else if(ad.type==='buff'){pr(sx-2,sy-8,4,16,c);pr(sx-8,sy-2,16,4,c)}
       else{pr(sx-6,sy-8,12,16,'#b8860b');pr(sx-3,sy-5,6,10,c)}
     }
-    if(rg.locked)for(const d of rg.doors){
-      const vert=d.side==='l'||d.side==='r',bx=d.side==='l'?rg.l:d.side==='r'?rg.r:0,by=d.side==='t'?rg.t:d.side==='b'?rg.b:0;
-      cx.strokeStyle='#ff3d7f';cx.lineWidth=4;cx.beginPath();
-      for(let u=-d.half;u<=d.half;u+=6){const w=Math.sin(u*.3+t*12)*3;if(vert)cx.lineTo(bx+w,d.c+u);else cx.lineTo(d.c+u,by+w)}cx.stroke();
-      add();glowAt('rgba(255,61,127,.35)',vert?bx:d.c,vert?d.c:by,46);norm();
+    if(rg.kind!=='hall'&&rg.kind!=='arena')for(const d of rg.doors){
+      const sh=d.sh||0;if(sh<=.01)continue;const lo=d.c-d.half,L=d.half*2;
+      if(d.side==='l')blastDoor(rg.l-WS,lo,WS,L,true,sh,'#ff3d5a',t);else if(d.side==='r')blastDoor(rg.r,lo,WS,L,true,sh,'#ff3d5a',t);
+      else if(d.side==='t')blastDoor(lo,rg.t-27,L,27,false,sh,'#ff3d5a',t);else blastDoor(lo,rg.b,L,WS,false,sh,'#ff3d5a',t);
     }
   }
 }
@@ -1689,7 +1713,15 @@ function drawWorld(t){
   for(const q of (R.puddles||[])){const k=Math.min(1,q.t/.5),w=q.r*(.9+.1*Math.sin(t*6+q.x));cx.globalAlpha=.45*k;cx.fillStyle='#a8208a';cx.beginPath();cx.ellipse(Math.round(q.x/F)*F,Math.round(q.y/F)*F,w,w*.5,0,0,6.283);cx.fill();cx.globalAlpha=.6*k;cx.fillStyle='#ff5ad8';cx.beginPath();cx.ellipse(Math.round(q.x/F)*F,Math.round(q.y/F)*F,w*.55,w*.28,0,0,6.283);cx.fill();cx.globalAlpha=1;if(Math.random()<.15)R.fx.push({x:q.x+rnd(-q.r*.6,q.r*.6),y:q.y,vx:0,vy:-40,t:.35,T:.35,c:'#ff9ae8',s:2})}
   for(const v of (R.vortex||[])){cx.globalAlpha=(v.big?.85:.55)*Math.min(1,v.t/.3);cx.fillStyle='#0a0418';cx.beginPath();cx.arc(v.x,v.y,v.r*(v.big?.28:.2),0,6.283);cx.fill();if(v.big){cx.strokeStyle='#b98cff';cx.lineWidth=3;cx.stroke()}cx.globalAlpha=1}
   for(const s of R.shells){const u=s.t/s.T;cx.fillStyle=`rgba(255,60,60,${.08+.18*u})`;cx.beginPath();cx.arc(s.tx,s.ty,s.R,0,6.283);cx.fill();cx.strokeStyle=`rgba(255,80,80,${.5+.5*u})`;cx.lineWidth=3;cx.setLineDash([6,6]);cx.stroke();cx.setLineDash([]);cx.beginPath();cx.arc(s.tx,s.ty,s.R*u,0,6.283);cx.stroke()}
-  for(const s of R.spawns){const k=1-s.t/s.T,boss=ED[s.type].boss,c=boss?'255,61,127':'255,138,61',r=boss?42:16;add();cx.fillStyle=`rgba(${c},${.4*k})`;cx.fillRect(s.x-r*.6,s.y-120,r*1.2,120);glowAt(`rgba(${c},.6)`,s.x,s.y,r*1.6,k);norm();cx.strokeStyle=`rgb(${c})`;cx.lineWidth=3;cx.beginPath();cx.ellipse(s.x,s.y,r*(1.6-k*.6),r*(1.6-k*.6)*.45,0,0,6.283);cx.stroke()}
+  for(const s of R.spawns){const k=1-s.t/s.T,boss=ED[s.type].boss,col=ECOL[s.type]||'#ff8a3d',r=boss?44:18,sx=Math.round(s.x/F)*F,sy=Math.round(s.y/F)*F;
+    // floor pad: 8 dashes that spin inward
+    const rr=r*(1.9-k*.9);for(let i=0;i<8;i++){const a=i/8*6.283+t*3;pr(sx+Math.cos(a)*rr-3,sy+Math.sin(a)*rr*.45-3,6,6,col)}
+    cx.globalAlpha=.25+.35*k;cx.fillStyle=col;cx.beginPath();cx.ellipse(sx,sy,r*1.1*k+3,(r*1.1*k+3)*.45,0,0,6.283);cx.fill();cx.globalAlpha=1;
+    // light column with rising scan pixels
+    const bw=Math.max(F,Math.round(r*.9*k/F)*F),bh=boss?220:150;add();cx.globalAlpha=.18+.3*k;pr(sx-bw/2,sy-bh,bw,bh,col);cx.globalAlpha=1;
+    for(let i=0;i<4;i++){const u=(t*1.6+i/4)%1;cx.globalAlpha=(1-u)*k;pr(sx-bw/2,sy-u*bh,bw,F,'#ffffff');cx.globalAlpha=1}glowAt(col,sx,sy,r*1.8,k);norm();
+    // the enemy's silhouette drops into place
+    const fs=SP[s.type];if(fs&&fs[0]&&k>.35){const u=(k-.35)/.65;cx.globalAlpha=u*.7;dspr(fs[0],sx,sy+ED[s.type].r*.7-(1-u)*40,{white:true});cx.globalAlpha=1}}
   for(const q of R.pick){const bob=Math.sin(t*6+q.x)*2;if(q.type==='coin'){shadow(q.x,q.y+4,4);dspr(SP.coin,q.x,q.y+bob,{})}
     else if(q.type==='scrap'){shadow(q.x,q.y+4,5);dspr(SP.scrap[0],q.x,q.y+bob,{})}
     else if(q.type==='part'){const c=pColor(q.part);shadow(q.x,q.y+6,8);add();glowAt(c,q.x,q.y-10,22,.55+.25*Math.sin(t*5));norm();dspr(capImg(c),q.x,q.y+bob*2,{s:1.3});if(q.part.cursed&&Math.random()<.1)R.fx.push({x:q.x+rnd(-8,8),y:q.y-10,vx:0,vy:-30,t:.4,T:.4,c:'#ff4d6a',s:2})}
@@ -1736,6 +1768,8 @@ function drawWorld(t){
     cx.textAlign='center';cx.fillStyle='#0e1430';cx.fillText('F',x0+21,y0+29);cx.textAlign='left';cx.fillStyle='#eef6ff';cx.fillText(n.label,x0+46,y0+29)}
   cx.textAlign='center';
   for(const f of R.fx){if(!f.txt)continue;cx.globalAlpha=Math.min(1,f.t/f.T*1.5);cx.font=`700 ${f.c==='#ffc94a'?30:24}px 'Pixelify Sans',monospace`;cx.fillStyle=OUT;cx.fillText(f.txt,f.x+2,f.y+2);cx.fillStyle=f.c;cx.fillText(f.txt,f.x,f.y)}
+  if(!p.dead&&!p.moving&&G.aimTg&&G.aimTg.hp>0&&R.en.includes(G.aimTg)){const e=G.aimTg,rr=e.r+10+Math.sin(t*10)*2,cy=e.y-e.r*.6,c=p.cool>0?'#ff3d7f':'#ffffff',L=9;
+    for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const x=e.x+sx*rr,y=cy+sy*rr;pr(x-(sx>0?L:0),y-(sy>0?3:0),L,3,c);pr(x-(sx>0?3:0),y-(sy>0?L:0),3,L,c)}}
   cx.globalAlpha=1;
   cx.setTransform(1/F,0,0,1/F,0,0);
   if(G.hurtF>0){cx.globalAlpha=Math.min(.35,G.hurtF*1.4);cx.fillStyle='#ff1e3c';cx.fillRect(0,0,W,H);cx.globalAlpha=1}
@@ -1912,7 +1946,8 @@ cv.addEventListener('pointermove',e=>{
   const j=I.joy;if(j&&e.pointerId===j.id){j.x=v.x;j.y=v.y;const dx=j.x-j.ox,dy=j.y-j.oy,l=Math.hypot(dx,dy);if(l>70){j.ox=j.x-dx/l*70;j.oy=j.y-dy/l*70}}
 });
 function release(){const a=I.atk;I.atk=null;if(a&&a.charge>.2&&mode==='play'&&G&&!G.p.dead)chargeFire(a.charge,a)}
-function fireDown(){tapFire();if(S.tut===0){tutTaps++;if(tutTaps>=3)setHint(1)}}
+function fireDown(){if(S.tut===0&&hintStage===0)setHint(1)}
+function onAutoShot(){if(S.tut===0&&hintStage===0){tutTaps++;if(tutTaps>=12)setHint(1)}}
 const fb=$('fireBtn');
 fb.addEventListener('pointerdown',e=>{e.preventDefault();if(mode!=='play'||!G||G.p.dead||I.atk)return;initAudio();I.atk={id:e.pointerId,t0:performance.now(),charge:0,btn:true};try{fb.setPointerCapture(e.pointerId)}catch(_){}fireDown()});
 const fbUp=e=>{if(I.atk&&I.atk.id===e.pointerId)release()};
@@ -1922,8 +1957,8 @@ let tutTaps=0,hintStage=-1,hintT=0;
 function setHint(st){
   hintStage=st;const h=$('fireHint');clearTimeout(hintT);
   if(st<0){h.hidden=true;return}
-  const k=coarse?'FIRE':'Space';
-  h.innerHTML=st===0?`<b>Tap ${k}</b> to shoot. Standing still, your gun aims at the nearest enemy. While moving, it fires the way you walk.`:st===1?`Now <b>hold ${k}</b> until the ring fills, then let go for an <b>alt shot</b>.`:`<b>Nice!</b> Holding fires your gun's alt mode. Every gun has one.`;
+  const k=coarse?'ALT':'Space';
+  h.innerHTML=st===0?`<b>Stand still to shoot.</b> Your gun locks onto the nearest enemy. It can't fire while you move.`:st===1?`Now <b>hold ${k}</b> until the ring fills, then let go for an <b>alt shot</b>.`:`<b>Nice!</b> That's your gun's alt mode. Every gun has one.`;
   h.classList.toggle('pulse',st===1);h.hidden=mode!=='play';
   if(st===2)hintT=setTimeout(()=>setHint(-1),3500);
 }
