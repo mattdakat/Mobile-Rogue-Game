@@ -108,12 +108,6 @@ html[data-short] #combo{top:calc(66px + var(--st,0px));font-size:18px}
 #endShards{padding:10px 12px;margin-bottom:12px;color:#e6d8ff;border-color:var(--vi)}#endShards b{color:var(--au);font-size:20px}
 .newb{display:inline-block;margin-left:6px;padding:0 5px;font-size:11px;font-weight:700;color:#04050b;background:var(--au)}
 .ccard.locked{opacity:.55}.ccard .lock{color:var(--vi);font-weight:700;font-size:14px}
-#skillBtn{position:absolute;right:calc(132px + var(--sr,0px));bottom:calc(30px + var(--sb,0px));width:78px;height:78px;border-radius:50%;pointer-events:auto;touch-action:none;border:3px solid var(--au);color:#fff;font-weight:700;font-size:14px;line-height:1.1;
-  background:radial-gradient(circle,#2a2410 0 54%,transparent 55%),conic-gradient(var(--au) calc(var(--k,1)*360deg),#1a1a2a 0);box-shadow:0 5px 0 #03050c}
-#skillBtn small{display:block;font-size:10px;color:var(--dim);font-weight:600}
-#skillBtn.cool{border-color:#5d5a40;color:#9a9480}
-html[data-short] #skillBtn{width:66px;height:66px;font-size:12px;right:calc(112px + var(--sr,0px));bottom:calc(24px + var(--sb,0px))}
-@media (pointer:fine){#skillBtn{display:none}}
 .daily{border-color:var(--au)!important;color:var(--au)}
 .dl{color:#ffd34a;font-size:13px;margin-top:2px}
 #pauseBounty,#endBounty{display:grid;gap:4px;margin:4px 0 10px}
@@ -211,7 +205,6 @@ html[data-short] #waveS{font-size:11px}
 <canvas id="mini" aria-label="Map: tap to open" hidden></canvas>
 <section id="bigmap" class="ov" hidden><div class="mapbox"><b>Tower map</b><canvas id="bigC"></canvas><small>Tap anywhere or press M to close</small></div></section>
 <button id="itemBtn" class="px" hidden></button>
-<button id="skillBtn" hidden aria-label="Runner skill"><span id="skillN">ROLL</span><small id="skillT">ready</small></button>
 <button id="fireBtn" hidden aria-label="Alt shot: hold to charge, release to fire">ALT<small>hold</small></button>
 <div id="fireHint" class="px" hidden></div>
 <div id="echo" class="px" aria-live="polite"></div>
@@ -228,7 +221,7 @@ html[data-short] #waveS{font-size:11px}
     <div class="row"><button id="start" class="go">Start the run</button><button id="dailyBtn" class="btn daily">Daily run</button><button id="upgBtn" class="btn">Upgrades</button><button id="logBtn" class="btn">Parts log</button><button class="btn flip rot">Flip screen</button></div>
     <p id="metaLine" class="meta"></p>
     <p id="dailyLine" class="meta dl"></p>
-    <p class="note">Stand still and your gun fires on its own at the nearest enemy; it can't fire while you move. Phone: drag anywhere to move, hold ALT (standing still) for a special shot, tap SKILL for your runner's move. PC: WASD to move, hold Space or click for the alt shot, Shift or Q for your skill, F to interact, E to use an item, G for the gun workshop, M for the map, Esc to pause.</p>
+    <p class="note">Stand still and your gun fires on its own at the nearest enemy; it can't fire while you move. Phone: drag anywhere to move, hold ALT (standing still) for a special shot. PC: WASD to move, hold Space or click for the alt shot, F to interact, E to use an item, G for the gun workshop, M for the map, Esc to pause.</p>
   </div>
 </section>
 
@@ -1170,10 +1163,10 @@ const PARTS={
 };
 const KEYS_BY_KIND=k=>Object.keys(PARTS).filter(id=>PARTS[id].k===k);
 const CHARS={
-  rook:{n:'Rook',sp:'hero',frame:'pistol',hp:6,sh:2,parts:[],skill:{id:'roll',n:'Combat roll',cd:2.6,d:'Dodge roll that dodges everything.'},d:'Your sibling\'s partner. Balanced. Every part pick offers 4 choices instead of 3.'},
-  ember:{n:'Ember',sp:'hero_ember',frame:'smg',hp:6,sh:2,parts:[['burn',1]],skill:{id:'flare',n:'Flare',cd:7,d:'Fire blast around you that sets enemies alight.'},d:'Starts with an SMG and Burn. Element parts show up far more often.'},
-  vex:{n:'Vex',sp:'hero_vex',frame:'ray_gun',hp:5,sh:2,parts:[['@cursed',2]],skill:{id:'blink',n:'Blink',cd:4.5,d:'Teleport a short hop, leaving a vortex behind.'},d:'Starts with a ray gun and a curse. Cursed parts show up more often and cost half as much to remove.'},
-  bastion:{n:'Bastion',sp:'hero_bastion',frame:'shotgun',hp:8,sh:3,parts:[],skill:{id:'wall',n:'Bulwark',cd:9,d:'A shield dome that blocks every shot for 2.5 seconds.'},d:'Starts with a shotgun, more health and more shield. Frames show up more often and cost less to switch.'}
+  rook:{n:'Rook',sp:'hero',frame:'pistol',hp:6,sh:2,parts:[],d:'Your sibling\'s partner. Balanced. Every part pick offers 4 choices instead of 3.'},
+  ember:{n:'Ember',sp:'hero_ember',frame:'smg',hp:6,sh:2,parts:[['burn',1]],d:'Starts with an SMG and Burn. Element parts show up far more often.'},
+  vex:{n:'Vex',sp:'hero_vex',frame:'ray_gun',hp:5,sh:2,parts:[['@cursed',2]],d:'Starts with a ray gun and a curse. Cursed parts show up more often and cost half as much to remove.'},
+  bastion:{n:'Bastion',sp:'hero_bastion',frame:'shotgun',hp:8,sh:3,parts:[],d:'Starts with a shotgun, more health and more shield. Frames show up more often and cost less to switch.'}
 };
 let PUID=1;
 const seePart=id=>{if(!(id in FRAMES)&&!S.seen.includes(id)){S.seen.push(id);saveS()}};
@@ -1492,21 +1485,6 @@ function pBoom(b,skip){
   for(const c of R.cans)if(c.hp>0&&Math.hypot(c.x-b.x,c.y-b.y)<rad)c.hp=0;
 }
 
-// ===================== RUNNER SKILLS =====================
-function useSkill(){
-  const p=G.p;if(!G||p.dead||mode!=='play')return;if((G.skillCd||0)>0){sfx(160,.08,'square',.02,120);return}
-  const sk=CHARS[G.char].skill,dir=p.moving?p.moveA:(G.aimTg?Math.atan2(G.aimTg.y-p.y,G.aimTg.x-p.x)+Math.PI:p.face+Math.PI);
-  G.skillCd=sk.cd;G.skillMax=sk.cd;bump('skills');
-  if(sk.id==='roll'){p.dashT=.22;p.dvx=Math.cos(dir)*760;p.dvy=Math.sin(dir)*760;p.dDmg=0;p.dHit=new Set();p.dEl=[];p.inv=Math.max(p.inv,.38);p.roll=.22;sfx(500,.15,'triangle',.04,200);noise(.1,.05)}
-  else if(sk.id==='flare'){const rad=150,d=3+G.wave*.15;R.fx.push({flash:true,x:p.x,y:p.y-12,vx:0,vy:0,r:rad,t:.2,T:.2,c:'rgba(255,150,60,.9)'});ring(p.x,p.y-12,rad,'#ff8a3d');
-    for(let i=0;i<24;i++){const a=i/24*6.283;R.fx.push({x:p.x,y:p.y-12,vx:Math.cos(a)*340,vy:Math.sin(a)*340,t:.4,T:.4,c:i%2?'#ff8a3d':'#ffd34a',s:3})}
-    for(const e of R.en)if(e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<rad+e.r){hitEnemy(e,d,e.x-p.x,e.y-p.y,true,[{id:'burn',t:2}]);if(!e.boss&&!e.struct){const l=Math.hypot(e.x-p.x,e.y-p.y)||1;e.x+=(e.x-p.x)/l*50;e.y+=(e.y-p.y)/l*50}}
-    R.eb=R.eb.filter(b=>Math.hypot(b.x-p.x,b.y-p.y)>rad*.7);G.shake+=6;sfx(140,.4,'sawtooth',.07,60);noise(.3,.12)}
-  else if(sk.id==='blink'){const ox=p.x,oy=p.y,mv=p.moving?p.moveA:p.face;p.x+=Math.cos(mv)*190;p.y+=Math.sin(mv)*190;pushOut(p);p.inv=Math.max(p.inv,.25);
-    R.vortex=R.vortex||[];R.vortex.push({x:ox,y:oy-6,t:1.4,T:1.4,r:120,dps:1.2});for(const [x,y] of [[ox,oy],[p.x,p.y]])for(let i=0;i<12;i++)R.fx.push({x:x+rnd(-10,10),y:y-rnd(0,30),vx:rnd(-90,90),vy:rnd(-90,90),t:.35,T:.35,c:'#b98cff',s:3});sfx(1200,.18,'sine',.05,300)}
-  else if(sk.id==='wall'){p.wall=2.5;sfx(300,.3,'triangle',.06,900)}
-  hudDirty=true;
-}
 // ===================== BOUNTIES =====================
 const BOUNTIES=[
   {id:'kills',n:g=>`Destroy ${g} enemies`,g:[60,90,120],r:10},
@@ -1519,7 +1497,6 @@ const BOUNTIES=[
   {id:'crits',n:g=>`Land ${g} critical hits`,g:[25,40,60],r:10},
   {id:'reaction',n:g=>`Trigger ${g} element reactions`,g:[3,6,10],r:12},
   {id:'wave',n:g=>`Reach wave ${g}`,g:[6,9,12],r:12,max:true},
-  {id:'skills',n:g=>`Use your runner skill ${g} times`,g:[8,12,16],r:8},
   {id:'parts',n:g=>`Equip ${g} different parts`,g:[5,7,9],r:10}
 ];
 function rollBounties(){const pool=shuffle(BOUNTIES.slice()).slice(0,3);G.bounties=pool.map(b=>{const g=pickr(b.g);return{id:b.id,g,p:0,done:false,r:b.r+(g===b.g[b.g.length-1]&&b.g.length>1?4:0),txt:b.n(g),max:!!b.max}})}
@@ -1899,7 +1876,6 @@ function hud(){
     const ib=$('itemBtn');if(G.item){ib.hidden=false;ib.innerHTML='';const s=document.createElement('span');s.textContent='Use: '+ITEMS[G.item].name;const sm=document.createElement('small');sm.textContent=coarse?'Tap to place it here':'Press E to place it';ib.append(s,sm)}else ib.hidden=true;
   }
   $('gunBtn').classList.toggle('off',!canTinker());
-  {const sb=$('skillBtn'),cd=Math.max(0,G.skillCd||0),mx=G.skillMax||1;sb.style.setProperty('--k',(1-cd/mx).toFixed(3));sb.classList.toggle('cool',cd>0);$('skillT').textContent=cd>0?cd.toFixed(1)+'s':'ready'}
   const cb=$('combo'),cn=G.combo||0;if(cn>=3){if(cb.dataset.n!==String(cn)){cb.dataset.n=String(cn);cb.innerHTML=`×${cn} combo<small>${cn>=10?'+'+Math.floor(cn/10)+' coin per kill':'keep it going'}</small>`;cb.style.transform='translateX(-50%) scale(1.15)';setTimeout(()=>cb.style.transform='translateX(-50%)',80)}cb.classList.add('on')}else cb.classList.remove('on');
   let t='',s='',f=1;
   if(R!==G.arena&&R.branch){const g=G.gate,tp=R.branch,br=G.branch[tp];t=tp==='buff'?'Buff wing':'Shop wing';
@@ -2005,8 +1981,8 @@ function openLog(){mode='plog';const L=$('plogList');L.innerHTML='';const n=Obje
     g.append(gr);L.append(g)}
   $('plog').hidden=false}
 $('logBtn').addEventListener('click',openLog);$('plogClose').addEventListener('click',()=>{$('plog').hidden=true;mode='title'});
-function startRun(ch,daily){Math.random=REAL_RANDOM;if(daily){Math.random=seeded(daily.k*13+7);ch=daily.ch}ch=ch||G&&G.char||'rook';newGame();G.daily=daily||null;newGun(ch);applyUpg();if(mod('swift'))addPart(randPart({tier:2,noCurse:true}));rollBounties();const sk=CHARS[ch].skill;$('skillN').textContent=sk.n.split(' ').pop().toUpperCase();$('skillBtn').hidden=!coarse;hudDirty=true;$('hud').hidden=false;fb.hidden=false;mode='play';tutTaps=0;openPick('start');setHint(S.tut===0?0:-1)}
-function toTitle(){Math.random=REAL_RANDOM;metaLine();dailyLine();['end','pause','pick','shop','gun','chars'].forEach(id=>$(id).hidden=true);$('hud').hidden=true;$('itemBtn').hidden=true;fb.hidden=true;$('skillBtn').hidden=true;setHint(-1);G=null;R=null;mode='title';syncUI();$('title').hidden=false}
+function startRun(ch,daily){Math.random=REAL_RANDOM;if(daily){Math.random=seeded(daily.k*13+7);ch=daily.ch}ch=ch||G&&G.char||'rook';newGame();G.daily=daily||null;newGun(ch);applyUpg();if(mod('swift'))addPart(randPart({tier:2,noCurse:true}));rollBounties();hudDirty=true;$('hud').hidden=false;fb.hidden=false;mode='play';tutTaps=0;openPick('start');setHint(S.tut===0?0:-1)}
+function toTitle(){Math.random=REAL_RANDOM;metaLine();dailyLine();['end','pause','pick','shop','gun','chars'].forEach(id=>$(id).hidden=true);$('hud').hidden=true;$('itemBtn').hidden=true;fb.hidden=true;setHint(-1);G=null;R=null;mode='title';syncUI();$('title').hidden=false}
 async function tryLandscape(){try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen({navigationUI:'hide'});if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}}
 metaLine();dailyLine();
 $('start').addEventListener('click',()=>{initAudio();if(coarse)tryLandscape();$('title').hidden=true;openChars()});
@@ -2060,7 +2036,6 @@ addEventListener('keydown',e=>{
   if(mode==='play'&&document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
   if(k==='f'){if(!e.repeat)interact();I.keys.f=true;return}
   if(k==='e'){useItem();return}
-  if(k==='q'||k==='shift'){useSkill();return}
   if(k==='g'){if(mode==='gun')closeGun();else openGun();return}
   if(k==='m'||k==='tab'){e.preventDefault();if(mode==='map')closeMap();else openMap();return}
   if(k===' '){e.preventDefault();if(mode==='play'&&G&&!G.p.dead&&!I.atk){I.atk={id:'key',t0:performance.now(),charge:0};fireDown()}return}
@@ -2073,7 +2048,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='pl
 
 
 const fname=f=>f==='smg'?'SMG':FRAMES[f].n.toLowerCase();
-$('skillBtn').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();initAudio();useSkill()});
 $('shk').addEventListener('click',()=>{S.shakeOn=!S.shakeOn;saveS();syncUI()});
 $('vib').addEventListener('click',()=>{S.vib=!S.vib;saveS();syncUI();buzz(30)});
 function bountyHTML(list){return (list||[]).map(b=>`<div class="bty${b.done?' done':''}"><span>${b.done?'✓ ':''}${b.txt}</span><b>${b.done?'+'+b.r:Math.floor(b.p)+'/'+b.g}</b></div>`).join('')}
